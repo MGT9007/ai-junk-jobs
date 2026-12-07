@@ -2,8 +2,9 @@
 /**
  * Plugin Name: AI Dream & Junk Jobs
  * Description: Week 2 Task 2. Students enter, rank and explain 5 dream jobs and 5 junk jobs, then get a combined SteveGPT results screen with personality fit, requirement ticks, plot twists and a careers chat. Use shortcode [ai_junk_jobs] (alias [ai_dream_junk_jobs]).
- * Version: 7.0.1
+ * Version: 7.0.2
  * Author: MisterT9007
+ * Requires Plugins: mfsd-content
  */
 
 if ( ! defined( 'ABSPATH' ) ) exit;
@@ -11,9 +12,10 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 require_once __DIR__ . '/includes/mfsd-shared-helpers.php'; // concern flags now live in mfsd-safeguarding
 require_once __DIR__ . '/includes/class-mfsd-parent-tabs.php';
 require_once __DIR__ . '/includes/class-junk-jobs-ai.php';
+require_once __DIR__ . '/includes/class-junk-jobs-content.php'; // 7.0.2: what this task shares with the Content service (#24l)
 
 class AI_Junk_Jobs {
-    const VERSION      = '7.0.1';
+    const VERSION      = '7.0.2';
     const TABLE        = 'mfsd_ai_junk_jobs_results';
     const GUESS_TABLE  = 'mfsd_djj_guesses';              // 7.0.0 parent guessing game (spec §16)
     const ACTION_KINDS = array( 'skill', 'explore', 'habit', 'own' );
@@ -49,7 +51,24 @@ class AI_Junk_Jobs {
         add_filter( 'mfsd_commitment_visible_to_parent', array( $this, 'commitment_visible_to_parent' ), 10, 3 );
         add_filter( 'mfsd_quest_task_extra_badges', array( $this, 'register_extra_badges' ) );
         add_action( 'admin_enqueue_scripts', array( $this, 'admin_assets' ) );
+        add_action( 'plugins_loaded', array( $this, 'register_content_section' ) ); // 7.0.2 (#24l)
         self::$inst = $this;
+    }
+
+    /** 7.0.2 (#24l): this task's results for the Content service, cleaned here (AI_Junk_Jobs_Content). */
+    public function register_content_section(): void {
+        if ( ! function_exists( 'mfsd_content_register' ) ) return;
+        mfsd_content_register( 'dream_junk_jobs', array( 'task' => self::TASK_SLUG, 'audience' => 'both', 'get' => array( $this, 'context_section' ) ) );
+    }
+
+    public function context_section( int $user_id ): ?array {
+        $flags = function_exists( 'mfsd_get_concern_flags' ) ? (array) mfsd_get_concern_flags( $user_id, self::TASK_SLUG, false, true ) : array();
+        return AI_Junk_Jobs_Content::clean( $this->dream_junk_jobs( $user_id ), self::WITHHELD_TEXT, AI_Junk_Jobs_Content::flagged_items( $flags ) );
+    }
+
+    /** 7.0.2 (#24l): the student's age, from the Content service. */
+    private function age( int $user_id ): ?int {
+        return function_exists( 'mfsd_content_age' ) ? mfsd_content_age( $user_id ) : null;
     }
 
     public function register_commitment_source( $sources ) {
@@ -356,7 +375,7 @@ class AI_Junk_Jobs {
             'parentGame'    => false,
             'nonce'         => wp_create_nonce( 'wp_rest' ),
             'userId'        => $user_id,
-            'minWords'      => mfsd_min_words_for_age( mfsd_get_student_age( $target ) ),
+            'minWords'      => mfsd_min_words_for_age( $this->age( $target ) ),
             'parentView'    => false,
             'studentId'     => 0,
             'isAdmin'       => current_user_can( 'manage_options' ),
@@ -499,26 +518,31 @@ class AI_Junk_Jobs {
         return $s === '' ? 0 : count( preg_split( '/\s+/', $s ) );
     }
 
-    /** 7.0.1: the student's first name (first_name meta, else the first word of the display name), as the style guide requires. */
+    /** The student's first name, from the Content service (7.0.2, #24l; was this plugin's own copy). */
     private function display_name( int $user_id ): string {
-        $first = trim( (string) get_user_meta( $user_id, 'first_name', true ) );
-        if ( $first === '' ) { $u = get_userdata( $user_id ); $first = $u ? trim( (string) strtok( (string) $u->display_name, ' ' ) ) : ''; }
+        $first = function_exists( 'mfsd_content_first_name' ) ? trim( mfsd_content_first_name( $user_id ) ) : '';
         return $first !== '' ? $first : 'the student';
     }
 
+    /** "a 12-year-old UK student" / "a UK student aged 10-14", from the Content service (7.0.2, #24l). */
     private function age_text( int $user_id ): string {
-        $age = mfsd_get_student_age( $user_id );
-        return $age ? "a {$age}-year-old UK student" : 'a UK student aged 10-14';
+        return function_exists( 'mfsd_content_age_wording' ) ? mfsd_content_age_wording( $user_id ) : 'a UK student aged 10-14';
     }
 
+    /** Who Am I for screens (avatar, unlock card): the Personality Test's own getter. Never put in a prompt. */
     private function profile( int $user_id ): ?array {
         return function_exists( 'mfsd_get_personality_profile' ) ? mfsd_get_personality_profile( $user_id ) : null;
+    }
+
+    /** Who Am I for prompts (7.0.2, #24l): the Content service's section (name, family, strengths, careers, axes; never the code). */
+    private function prompt_profile( int $user_id ): ?array {
+        return function_exists( 'mfsd_content_result' ) ? mfsd_content_result( $user_id, 'who_am_i' ) : null;
     }
 
     /** 'ok' | 'none' (show unlock card) | 'test_mode' (hide; admin notice). */
     private function personality_state( int $user_id ): string {
         if ( function_exists( 'mfsd_ptest_is_test_mode' ) && mfsd_ptest_is_test_mode() ) return 'test_mode';
-        return $this->profile( $user_id ) ? 'ok' : 'none';
+        return $this->prompt_profile( $user_id ) ? 'ok' : 'none'; // 7.0.2 review: same source as the prompts, so the screen and fit bands agree
     }
 
     /**
@@ -875,7 +899,7 @@ class AI_Junk_Jobs {
         $reasons = $fresh ? self::clean_reasons( $req->get_param( 'reasons' ), $ranking )
                           : self::clean_reasons( self::dec( $row['dream_reasons_json'] ), $ranking );
 
-        $min = mfsd_min_words_for_age( mfsd_get_student_age( $user_id ) );
+        $min = mfsd_min_words_for_age( $this->age( $user_id ) );
         foreach ( $reasons as $job => $reason ) {
             if ( $fresh ? self::word_count( $reason ) < $min : trim( $reason ) === '' ) {
                 return new WP_REST_Response( array( 'ok' => false, 'error' => "Please write at least {$min} words for \"{$job}\"." ), 400 );
@@ -892,7 +916,7 @@ class AI_Junk_Jobs {
 
         $name      = $this->display_name( $user_id );
         $age_text  = $this->age_text( $user_id );
-        $profile   = $this->profile( $user_id );
+        $profile   = $this->prompt_profile( $user_id );
         $summaries = array();
         $fit       = array();
 
@@ -918,7 +942,7 @@ class AI_Junk_Jobs {
             'dream_ranking_json' => wp_json_encode( $ranking ),
             'dream_reasons_json' => wp_json_encode( $reasons ),
             'fit_json'           => wp_json_encode( (object) $fit ),
-            'mbti_type'          => $profile ? $profile['code'] : null, // server-side only
+            'mbti_type'          => null, // 7.0.2: no longer stored (no personality code anywhere, #12f); column kept, nothing reads it
             'status'             => $new_status,
         );
         if ( get_option( 'ai_junk_jobs_save_summary', 1 ) ) {
@@ -951,7 +975,7 @@ class AI_Junk_Jobs {
         $reasons = $fresh ? self::clean_reasons( $req->get_param( 'reasons' ), $ranking )
                           : self::clean_reasons( self::dec( $row['reasons_json'] ), $ranking );
 
-        $min = mfsd_min_words_for_age( mfsd_get_student_age( $user_id ) );
+        $min = mfsd_min_words_for_age( $this->age( $user_id ) );
         foreach ( $reasons as $job => $reason ) {
             if ( $fresh ? self::word_count( $reason ) < $min : trim( $reason ) === '' ) {
                 return new WP_REST_Response( array( 'ok' => false, 'error' => "Please write at least {$min} words for \"{$job}\"." ), 400 );
@@ -967,7 +991,7 @@ class AI_Junk_Jobs {
 
         $name          = $this->display_name( $user_id );
         $age_text      = $this->age_text( $user_id );
-        $profile       = $this->profile( $user_id );
+        $profile       = $this->prompt_profile( $user_id );
         $dream_ranking = self::dec( $row['dream_ranking_json'] );
         $dream_reasons = self::dec( $row['dream_reasons_json'] );
         $fit           = $profile ? self::dec( $row['fit_json'] ) : array();
@@ -1059,7 +1083,7 @@ class AI_Junk_Jobs {
             'check_json'        => wp_json_encode( (object) $check ),
             'match_json'        => wp_json_encode( (object) $match ),
             'also_like_json'    => wp_json_encode( $also_like ),
-            'mbti_type'         => $profile ? $profile['code'] : null, // server-side only
+            'mbti_type'         => null, // 7.0.2: no longer stored (no personality code anywhere, #12f); column kept, nothing reads it
             'parent_ai_summary' => null,
             // §15: the commitment finishes the task. A row whose commitment is already saved stays completed.
             'status'            => $done ? 'completed' : 'commit',
@@ -1088,7 +1112,7 @@ class AI_Junk_Jobs {
        7a. CAREERS CHAT CONTEXT — no personality code, ever
        ================================================================ */
     private function chat_context( array $row, int $user_id ): string {
-        $profile  = $this->profile( $user_id );
+        $profile  = $this->prompt_profile( $user_id );
         $fit      = $profile ? self::dec( $row['fit_json'] ) : array();
         $dreams   = array();
         foreach ( self::dec( $row['dream_ranking_json'] ) as $i => $dj ) {
@@ -1097,7 +1121,7 @@ class AI_Junk_Jobs {
         }
         $reqs = array_values( self::dec( $row['requirements_json'] ) );
         $junk = self::dec( $row['ranking_json'] );
-        $age  = mfsd_get_student_age( $user_id );
+        $age  = $this->age( $user_id );
 
         $ctx  = 'Student context for Dream & Junk Jobs. Dream jobs in order: ' . implode( ', ', $dreams ) . '. ';
         $ctx .= 'What they need from a career: ' . ( $reqs ? implode( ', ', $reqs ) : 'not yet clear' ) . '. ';
@@ -1174,8 +1198,8 @@ class AI_Junk_Jobs {
 
     private function parent_prompt( array $row, int $student_id, array $flags ): string {
         $child    = MFSD_Parent_Tabs::child_first_name( $student_id );
-        $age      = mfsd_get_student_age( $student_id );
-        $profile  = $this->profile( $student_id );
+        $age      = $this->age( $student_id );
+        $profile  = $this->prompt_profile( $student_id );
         $fit      = $profile ? self::dec( $row['fit_json'] ) : array();
         $reqs     = self::dec( $row['requirements_json'] );
         $check    = $profile ? self::dec( $row['check_json'] ) : array();
@@ -1888,3 +1912,10 @@ if ( ! function_exists( 'mfsd_get_dream_junk_jobs' ) ) {
         return AI_Junk_Jobs::$inst ? AI_Junk_Jobs::$inst->dream_junk_jobs( $user_id ) : null;
     }
 }
+
+/* 24l review: Steve's prompts need the Content service. A warning only (no fallback code, decision D1). */
+add_action( 'admin_notices', function () {
+    if ( function_exists( 'mfsd_content_result' ) || ! current_user_can( 'activate_plugins' ) ) return;
+    echo '<div class="notice notice-error"><p><strong>Dream &amp; Junk Jobs needs MFSD Content 1.1.0 or later, active.</strong> '
+        . 'Until then Steve\'s prompts get no student name, age, Who Am I or earlier tasks.</p></div>';
+} );

@@ -19,7 +19,7 @@ class AI_Junk_Jobs_AI {
         return "This is for {$name}, {$age_text}. Speak directly to them (\"you\", \"your\").\n\n";
     }
 
-    /** Personality context from mfsd_get_personality_profile() — the code is never included. */
+    /** Personality context: the Content service's Who Am I section (7.0.2, #24l). The code is never included. */
     public static function profile_block( ?array $profile ): string {
         if ( ! $profile ) return '';
         $labels = array( 'energy' => 'Gets energy from', 'info' => 'Takes in information through',
