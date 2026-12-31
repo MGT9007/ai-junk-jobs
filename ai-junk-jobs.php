@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AI Dream & Junk Jobs
  * Description: Week 2 Task 2. Students enter, rank and explain 5 dream jobs and 5 junk jobs, then get a combined SteveGPT results screen with personality fit, requirement ticks, plot twists and a careers chat. Use shortcode [ai_junk_jobs] (alias [ai_dream_junk_jobs]).
- * Version: 7.0.2
+ * Version: 7.1.0
  * Author: MisterT9007
  * Requires Plugins: mfsd-content
  */
@@ -15,7 +15,7 @@ require_once __DIR__ . '/includes/class-junk-jobs-ai.php';
 require_once __DIR__ . '/includes/class-junk-jobs-content.php'; // 7.0.2: what this task shares with the Content service (#24l)
 
 class AI_Junk_Jobs {
-    const VERSION      = '7.0.2';
+    const VERSION      = '7.1.0';
     const TABLE        = 'mfsd_ai_junk_jobs_results';
     const GUESS_TABLE  = 'mfsd_djj_guesses';              // 7.0.0 parent guessing game (spec §16)
     const ACTION_KINDS = array( 'skill', 'explore', 'habit', 'own' );
@@ -78,7 +78,8 @@ class AI_Junk_Jobs {
             'kind'   => 'Action',
             'icon'   => '⚒️',
             'colour' => '#9333EA',
-            'url'    => home_url( '/my-future-self-foundation-course/week-2/junk-jobs/' ),
+            // 7.1.0 (#27): from the Task Order, the old address only as a fallback
+            'url'    => function_exists( 'mfsd_get_task_page_url' ) ? mfsd_get_task_page_url( self::TASK_SLUG, '/my-future-self-foundation-course/week-2/junk-jobs/' ) : home_url( '/my-future-self-foundation-course/week-2/junk-jobs/' ),
         );
         return $sources;
     }
