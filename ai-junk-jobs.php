@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: AI Dream & Junk Jobs
- * Description: Week 2 Task 2. Students enter, rank and explain 5 dream jobs and 5 junk jobs, then get a combined SteveGPT results screen with personality fit, requirement ticks, plot twists and a careers chat. Use shortcode [ai_junk_jobs] (alias [ai_dream_junk_jobs]).
- * Version: 7.1.0
+ * Description: Dream & Junk Jobs task ("What do I want?" stage). Students enter, rank and explain 5 dream jobs and 5 junk jobs, then get a combined SteveGPT results screen with personality fit, requirement ticks, plot twists and a careers chat. Use shortcode [ai_junk_jobs] (alias [ai_dream_junk_jobs]).
+ * Version: 7.2.0
  * Author: MisterT9007
  * Requires Plugins: mfsd-content
  */
@@ -15,7 +15,7 @@ require_once __DIR__ . '/includes/class-junk-jobs-ai.php';
 require_once __DIR__ . '/includes/class-junk-jobs-content.php'; // 7.0.2: what this task shares with the Content service (#24l)
 
 class AI_Junk_Jobs {
-    const VERSION      = '7.1.0';
+    const VERSION      = '7.2.0';
     const TABLE        = 'mfsd_ai_junk_jobs_results';
     const GUESS_TABLE  = 'mfsd_djj_guesses';              // 7.0.0 parent guessing game (spec §16)
     const ACTION_KINDS = array( 'skill', 'explore', 'habit', 'own' );
@@ -382,8 +382,8 @@ class AI_Junk_Jobs {
             'isAdmin'       => current_user_can( 'manage_options' ),
             'hasChat'       => false,
             'unavailableMsg'=> self::UNAVAILABLE_MSG,
-            'urlBadges'     => 'https://mfsd.me/badges/',
-            'urlCourse'     => 'https://mfsd.me/about/parent-portal-home/?course_id=1&student_id=' . $target,
+            'urlBadges'     => home_url( '/badges/' ) /* #27: the academy's own address, not mfsd.me */,
+            'urlCourse'     => home_url( '/about/parent-portal-home/?course_id=1&student_id=' ) . $target,
         ), $extra );
 
         wp_add_inline_script(

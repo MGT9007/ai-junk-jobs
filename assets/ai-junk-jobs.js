@@ -893,11 +893,11 @@
       const navWrap   = el('div', 'cq-nav-actions');
       const badgesBtn = document.createElement('a');
       badgesBtn.className   = 'cq-btn cq-btn-back';
-      badgesBtn.href        = cfg.urlBadges || 'https://mfsd.me/badges/';
+      badgesBtn.href        = cfg.urlBadges || '/badges/';
       badgesBtn.textContent = 'View My Badges';
       const courseBtn = document.createElement('a');
       courseBtn.className   = 'cq-btn';
-      courseBtn.href        = cfg.urlCourse || 'https://mfsd.me/about/parent-portal-home/?course_id=1';
+      courseBtn.href        = cfg.urlCourse || '/about/parent-portal-home/?course_id=1';
       courseBtn.textContent = 'Back to Course';
       navWrap.appendChild(badgesBtn);
       navWrap.appendChild(courseBtn);
